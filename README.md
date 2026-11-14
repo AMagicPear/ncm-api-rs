@@ -166,6 +166,20 @@ query.get("id");              // Some("186016")
 query.get_or("limit", "30");  // "30"
 ```
 
+### HTTP 状态和业务码
+
+客户端默认直连，不自动读取系统代理或 `HTTP_PROXY` / `HTTPS_PROXY` 等环境变量。
+需要代理时显式使用 `ApiClient::with_proxy` 或 `query.proxy`。
+
+`ApiResponse.status` 保留服务端的真实 HTTP 状态码，`body` 保留原始 JSON 或文本。
+业务码可通过 `response.code()` 读取，服务端的 `message` / `msg` 原文可通过
+`response.message()` 读取。两种状态独立，例如 HTTP 200 的响应仍可能带有业务码
+`-460`，SDK 不会把它改成 400，也不会把扫码进度 800–803 当作 HTTP 状态。
+
+收到 HTTP 响应时返回 `Ok(ApiResponse)`，包括非 2xx HTTP 响应和业务失败；
+`Err` 只表示请求未能完成或本地处理失败。调用方应根据接口判断业务结果，
+不能仅用 `Result::is_ok()` 判断操作成功。登录失败响应也保留原始状态和响应体。
+
 ## 调用前须知
 
 > 本项目仅供学习使用，请尊重版权，请勿利用此项目从事商业行为或进行破坏版权行为

@@ -26,6 +26,9 @@ impl ApiClient {
                 query.to_option(CryptoType::default()),
             )
             .await?;
+        if !(200..300).contains(&res.status) || res.code() != Some(200) {
+            return Ok(res);
+        }
 
         // Step 2: 从 trackIds 中截取分页范围
         if let Some(track_ids) = res.body["playlist"]["trackIds"].as_array() {

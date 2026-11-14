@@ -69,6 +69,9 @@ impl ApiClient {
                 query.to_option(CryptoType::Weapi),
             )
             .await?;
+        if !(200..300).contains(&token_res.status) || token_res.code() != Some(200) {
+            return Ok(token_res);
+        }
 
         let result = &token_res.body["result"];
         let object_key_raw = result["objectKey"].as_str().unwrap_or_default();
@@ -190,7 +193,7 @@ impl ApiClient {
         let voice_data_str = serde_json::to_string(&voice_data).unwrap_or_default();
 
         // Step 6: preCheck
-        let _pre_check = self
+        let pre_check = self
             .request(
                 "/api/voice/workbench/voice/batch/upload/preCheck",
                 json!({
@@ -200,6 +203,9 @@ impl ApiClient {
                 query.to_option(CryptoType::default()),
             )
             .await?;
+        if !(200..300).contains(&pre_check.status) || pre_check.code() != Some(200) {
+            return Ok(pre_check);
+        }
 
         // Step 7: 实际上传
         let upload_result = self
@@ -213,14 +219,7 @@ impl ApiClient {
             )
             .await?;
 
-        Ok(ApiResponse {
-            status: 200,
-            body: json!({
-                "code": 200,
-                "data": upload_result.body["data"]
-            }),
-            cookie: upload_result.cookie,
-        })
+        Ok(upload_result)
     }
 }
 

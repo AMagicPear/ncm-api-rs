@@ -42,6 +42,9 @@ impl ApiClient {
                 query.to_option(CryptoType::Weapi),
             )
             .await?;
+        if !(200..300).contains(&token_res.status) || token_res.code() != Some(200) {
+            return Ok(token_res);
+        }
 
         let result = &token_res.body["result"];
         let object_key = result["objectKey"].as_str().unwrap_or_default();
@@ -75,6 +78,9 @@ impl ApiClient {
                 query.to_option(CryptoType::default()),
             )
             .await?;
+        if !(200..300).contains(&update_res.status) || update_res.code() != Some(200) {
+            return Ok(update_res);
+        }
 
         // 合并结果
         let url_pre = format!("https://p1.music.126.net/{}", object_key);
@@ -85,7 +91,7 @@ impl ApiClient {
         }
 
         Ok(ApiResponse {
-            status: 200,
+            status: update_res.status,
             body,
             cookie: update_res.cookie,
         })

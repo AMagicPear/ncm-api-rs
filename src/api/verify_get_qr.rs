@@ -30,6 +30,9 @@ impl ApiClient {
                 query.to_option(CryptoType::Weapi),
             )
             .await?;
+        if !(200..300).contains(&res.status) || res.code() != Some(200) {
+            return Ok(res);
+        }
 
         let qr_code = res
             .body
@@ -51,7 +54,7 @@ impl ApiClient {
         );
 
         Ok(ApiResponse {
-            status: 200,
+            status: res.status,
             body: json!({
                 "code": 200,
                 "data": {
@@ -60,7 +63,7 @@ impl ApiClient {
                     "qrimg": ""
                 }
             }),
-            cookie: vec![],
+            cookie: res.cookie,
         })
     }
 }

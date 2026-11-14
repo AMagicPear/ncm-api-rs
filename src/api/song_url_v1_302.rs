@@ -28,6 +28,9 @@ impl ApiClient {
                 query.to_option(CryptoType::default()),
             )
             .await?;
+        if !(200..300).contains(&response.status) || response.code() != Some(200) {
+            return Ok(response);
+        }
 
         // 检查第一次请求是否有 url
         let url = response
@@ -62,6 +65,9 @@ impl ApiClient {
                 query.to_option(CryptoType::default()),
             )
             .await?;
+        if !(200..300).contains(&fallback.status) || fallback.code() != Some(200) {
+            return Ok(fallback);
+        }
 
         let fallback_url = fallback
             .body

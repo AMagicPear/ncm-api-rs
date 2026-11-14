@@ -25,17 +25,7 @@ impl ApiClient {
             "password": password,
             "rememberLogin": "true"
         });
-        let mut result = self
-            .request("/api/w/login", data, query.to_option(CryptoType::default()))
-            .await?;
-        if result.body.get("code").and_then(|v| v.as_i64()) == Some(502) {
-            result.status = 200;
-            result.body = json!({
-                "msg": "账号或密码错误",
-                "code": 502,
-                "message": "账号或密码错误"
-            });
-        }
-        Ok(result)
+        self.request("/api/w/login", data, query.to_option(CryptoType::default()))
+            .await
     }
 }

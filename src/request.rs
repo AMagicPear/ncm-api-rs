@@ -14,10 +14,6 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-/// 特殊状态码集合（视为 200）
-static SPECIAL_STATUS_CODES: LazyLock<std::collections::HashSet<i64>> =
-    LazyLock::new(|| [201, 302, 400, 502, 800, 801, 802, 803].into());
-
 /// 全局设备 ID（进程生命周期内固定）
 static DEVICE_ID: LazyLock<String> = LazyLock::new(generate_device_id);
 /// 全局 WNMCID
@@ -87,10 +83,34 @@ pub struct RequestOption {
 /// API 响应
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiResponse {
+    /// 服务端的真实 HTTP 状态码，独立于 body 中的业务码，不做归一化。
     pub status: i64,
     pub body: Value,
     #[serde(default)]
     pub cookie: Vec<String>,
+}
+
+impl ApiResponse {
+    /// 原始业务码；兼容服务端用字符串表示数字的响应。
+    pub fn code(&self) -> Option<i64> {
+        self.body.get("code").and_then(|code| {
+            code.as_i64()
+                .or_else(|| code.as_str().and_then(|code| code.parse().ok()))
+        })
+    }
+
+    /// 服务端原文，不翻译或替换；兼容两种消息字段和纯文本响应。
+    pub fn message(&self) -> Option<&str> {
+        [
+            self.body.get("message"),
+            self.body.get("msg"),
+            Some(&self.body),
+        ]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find(|message| !message.trim().is_empty())
+    }
 }
 
 /// API 客户端
@@ -104,9 +124,10 @@ pub struct ApiClient {
 }
 
 impl ApiClient {
-    /// 创建新的 API 客户端
+    /// 创建默认直连的 API 客户端，不读取系统或环境变量代理。
     pub fn new(cookie: Option<String>) -> Self {
         let client = reqwest::Client::builder()
+            .no_proxy()
             .build()
             .expect("Failed to create HTTP client");
 
@@ -157,7 +178,8 @@ impl ApiClient {
         self.device_id.as_deref().unwrap_or(&DEVICE_ID)
     }
 
-    /// 发起 API 请求 - 核心方法
+    /// 发起 API 请求。收到 HTTP 响应就原样返回状态、响应体和 Cookie，
+    /// 业务成功与否由调用方判断；Err 仅表示传输或本地处理失败。
     pub async fn request(
         &self,
         uri: &str,
@@ -470,40 +492,10 @@ impl ApiClient {
             serde_json::from_str(&text).unwrap_or(Value::String(text))
         };
 
-        let mut status = body
-            .get("code")
-            .and_then(|c| {
-                c.as_i64()
-                    .or_else(|| c.as_str().and_then(|s| s.parse().ok()))
-            })
-            .unwrap_or(status_code);
-
-        // 特殊状态码视为 200
-        if SPECIAL_STATUS_CODES.contains(&status) {
-            status = 200;
-        }
-
-        // 状态码范围检查
-        if !(100..600).contains(&status) {
-            status = 400;
-        }
-
-        let answer = ApiResponse {
-            status,
+        Ok(ApiResponse {
+            status: status_code,
             body,
             cookie: resp_cookies,
-        };
-
-        if status == 200 {
-            Ok(answer)
-        } else {
-            let msg = answer
-                .body
-                .get("msg")
-                .and_then(|m| m.as_str())
-                .unwrap_or("Unknown error")
-                .to_string();
-            Err(NcmError::from_api(status, msg))
-        }
+        })
     }
 }

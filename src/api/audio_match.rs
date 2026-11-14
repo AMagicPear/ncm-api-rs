@@ -6,7 +6,6 @@ use crate::error::Result;
 /// 注意: Node.js 版本直接通过 axios GET 请求外部接口，
 /// Rust 版本同样直接发送 HTTP GET 请求。
 use crate::request::{ApiClient, ApiResponse};
-use serde_json::json;
 
 impl ApiClient {
     /// 听歌识曲
@@ -20,16 +19,14 @@ impl ApiClient {
             duration, encoded_fp
         );
 
-        let client = reqwest::Client::new();
-        let res = client.get(&url).send().await?;
-        let body: serde_json::Value = res.json().await?;
+        let res = self.client.get(&url).send().await?;
+        let status = res.status().as_u16() as i64;
+        let text = res.text().await?;
+        let body = serde_json::from_str(&text).unwrap_or(serde_json::Value::String(text));
 
         Ok(ApiResponse {
-            status: 200,
-            body: json!({
-                "code": 200,
-                "data": body.get("data").cloned().unwrap_or(json!(null)),
-            }),
+            status,
+            body,
             cookie: vec![],
         })
     }
